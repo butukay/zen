@@ -1,0 +1,155 @@
+diff --git a/gfx/wr/webrender/src/texture_cache.rs b/gfx/wr/webrender/src/texture_cache.rs
+index ac3470dc64a2e02061e899a83a93f0d5102b588f..6713f31871e5e18e4190c9c04f9249da0bff8ec8 100644
+--- a/gfx/wr/webrender/src/texture_cache.rs
++++ b/gfx/wr/webrender/src/texture_cache.rs
+@@ -599,6 +599,12 @@ pub struct TextureCache {
+     /// Memory usage of allocated entries in all of the shared or standalone
+     /// textures. Includes both manually and automatically evicted entries.
+     bytes_allocated: [usize ; BudgetType::COUNT],
++
++    /// Format used for color render targets and cached color render tasks.
++    render_task_color_format: ImageFormat,
++
++    /// Format used for alpha render targets and cached alpha render tasks.
++    render_task_alpha_format: ImageFormat,
+ }
+ 
+ impl TextureCache {
+@@ -625,6 +631,7 @@ impl TextureCache {
+         );
+ 
+         let next_texture_id = CacheTextureId(1);
++        let default_color_format = color_formats.external;
+ 
+         TextureCache {
+             shared_textures: SharedTextures::new(color_formats, config),
+@@ -639,6 +646,8 @@ impl TextureCache {
+             manual_entries: FreeList::new(),
+             manual_handles: Vec::new(),
+             bytes_allocated: [0 ; BudgetType::COUNT],
++            render_task_color_format: default_color_format,
++            render_task_alpha_format: ImageFormat::R8,
+         }
+     }
+ 
+@@ -1384,6 +1393,9 @@ impl TextureCache {
+         filter: TextureFilter,
+         descriptor: &ImageDescriptor,
+     ) -> bool {
++        if descriptor.format == ImageFormat::RGBAF16 {
++            return false;
++        }
+         let mut allowed_in_shared_cache = true;
+ 
+         if matches!(descriptor.format, ImageFormat::RGBA8 | ImageFormat::BGRA8)
+@@ -1560,6 +1572,23 @@ impl TextureCache {
+         }
+     }
+ 
++    pub fn set_render_task_formats(&mut self, color: ImageFormat, alpha: ImageFormat) {
++        self.render_task_color_format = if color == ImageFormat::RGBAF16 {
++            ImageFormat::RGBAF16
++        } else {
++            self.shared_color_expected_format()
++        };
++        self.render_task_alpha_format = alpha;
++    }
++
++    pub fn render_task_color_format(&self) -> ImageFormat {
++        self.render_task_color_format
++    }
++
++    pub fn render_task_alpha_format(&self) -> ImageFormat {
++        self.render_task_alpha_format
++    }
++
+     pub fn shared_alpha_expected_format(&self) -> ImageFormat {
+         self.shared_textures.alpha8_linear.texture_parameters().formats.external
+     }
+@@ -1741,4 +1770,86 @@ mod test_texture_cache {
+         let bytes_at_end = texture_cache.total_allocated_bytes_for_testing();
+         assert_eq!(bytes_at_end, bytes_at_start);
+     }
++
++    #[test]
++    fn high_bit_depth_render_task_and_picture_formats() {
++        use crate::device::TextureFilter;
++        use crate::frame_allocator::FrameMemory;
++        use crate::gpu_types::UvRectKind;
++        use crate::internal_types::{
++            CacheTextureId, FrameStamp, TextureCacheAllocationKind, TextureUpdateList,
++        };
++        use crate::picture_textures::PictureTextures;
++        use crate::texture_cache::{Eviction, TargetShader, TextureCache, TextureCacheHandle};
++        use api::{DirtyRect, DocumentId, IdNamespace, ImageDescriptor, ImageDescriptorFlags, ImageFormat};
++        use euclid::size2;
++
++        assert_eq!(ImageFormat::RGBAF16.bytes_per_pixel(), 8);
++
++        let mut texture_cache = TextureCache::new_for_testing(2048, ImageFormat::BGRA8);
++        texture_cache.set_render_task_formats(ImageFormat::RGBAF16, ImageFormat::R16);
++        assert_eq!(texture_cache.render_task_color_format(), ImageFormat::RGBAF16);
++        assert_eq!(texture_cache.render_task_alpha_format(), ImageFormat::R16);
++
++        let f16_desc = ImageDescriptor::new(
++            64,
++            64,
++            ImageFormat::RGBAF16,
++            ImageDescriptorFlags::empty(),
++        );
++        assert!(!texture_cache.is_allowed_in_shared_cache(TextureFilter::Linear, &f16_desc));
++
++        let memory = FrameMemory::fallback();
++        let mut gpu_buffer = GpuBufferBuilderF::new(&memory, 0, FrameId::first());
++        let mut r16_handle = TextureCacheHandle::invalid();
++        texture_cache.update(
++            &mut r16_handle,
++            ImageDescriptor::new(64, 64, ImageFormat::R16, ImageDescriptorFlags::empty()),
++            TextureFilter::Linear,
++            None,
++            [0.0; 4],
++            DirtyRect::All,
++            &mut gpu_buffer,
++            None,
++            UvRectKind::Rect,
++            Eviction::Auto,
++            TargetShader::Default,
++            false,
++        );
++        let mut f16_handle = TextureCacheHandle::invalid();
++        texture_cache.update(
++            &mut f16_handle,
++            f16_desc,
++            TextureFilter::Linear,
++            None,
++            [0.0; 4],
++            DirtyRect::All,
++            &mut gpu_buffer,
++            None,
++            UvRectKind::Rect,
++            Eviction::Auto,
++            TargetShader::Default,
++            false,
++        );
++
++        let mut picture_textures = PictureTextures::new(
++            size2(512, 512),
++            TextureFilter::Nearest,
++            ImageFormat::RGBAF16,
++        );
++        let mut updates = TextureUpdateList::new();
++        let mut stamp = FrameStamp::first(DocumentId::new(IdNamespace(1), 1));
++        stamp.advance();
++        picture_textures.begin_frame(stamp, &mut updates);
++        let mut next_id = CacheTextureId(100);
++        let mut pic_handle = None;
++        picture_textures.update(size2(512, 512), &mut pic_handle, &mut next_id, &mut updates);
++        assert_eq!(updates.allocations.len(), 1);
++        match &updates.allocations[0].kind {
++            TextureCacheAllocationKind::Alloc(info) => {
++                assert_eq!(info.format, ImageFormat::RGBAF16);
++            }
++            other => panic!("expected Alloc, got {:?}", other),
++        }
++    }
+ }

@@ -1,0 +1,15 @@
+diff --git a/gfx/wr/webrender/src/render_task_cache.rs b/gfx/wr/webrender/src/render_task_cache.rs
+index 61d61a501bcd57a4292a6d404c549f6760ea7090..0b4654f0ed7594584c550e2eccfb167ca8a9e2ae 100644
+--- a/gfx/wr/webrender/src/render_task_cache.rs
++++ b/gfx/wr/webrender/src/render_task_cache.rs
+@@ -167,8 +167,8 @@ impl RenderTaskCache {
+ 
+         // Select the right texture page to allocate from.
+         let image_format = match target_kind {
+-            RenderTargetKind::Color => texture_cache.shared_color_expected_format(),
+-            RenderTargetKind::Alpha => texture_cache.shared_alpha_expected_format(),
++            RenderTargetKind::Color => texture_cache.render_task_color_format(),
++            RenderTargetKind::Alpha => texture_cache.render_task_alpha_format(),
+         };
+ 
+         let flags = if entry.is_opaque {

@@ -1,0 +1,37 @@
+diff --git a/gfx/wr/webrender/src/picture_textures.rs b/gfx/wr/webrender/src/picture_textures.rs
+index cde454783ed8c48f913f976103b9c455e9af8ab4..5652897cef660c17a3be904e0687d97a3b967a01 100644
+--- a/gfx/wr/webrender/src/picture_textures.rs
++++ b/gfx/wr/webrender/src/picture_textures.rs
+@@ -60,6 +60,8 @@ pub struct PictureTextures {
+     allocated_texture_count: usize,
+     /// Texture filter to use for picture cache textures
+     filter: TextureFilter,
++    /// Color format used for picture cache tile textures
++    color_format: ImageFormat,
+ 
+     debug_flags: DebugFlags,
+ 
+@@ -75,12 +77,14 @@ impl PictureTextures {
+     pub fn new(
+         default_tile_size: DeviceIntSize,
+         filter: TextureFilter,
++        color_format: ImageFormat,
+     ) -> Self {
+         PictureTextures {
+             textures: Vec::new(),
+             default_tile_size,
+             allocated_texture_count: 0,
+             filter,
++            color_format,
+             debug_flags: DebugFlags::empty(),
+             cache_entries: FreeList::new(),
+             cache_handles: Vec::new(),
+@@ -163,7 +167,7 @@ impl PictureTextures {
+                 target: ImageBufferKind::Texture2D,
+                 width: tile_size.width,
+                 height: tile_size.height,
+-                format: ImageFormat::RGBA8,
++                format: self.color_format,
+                 filter: self.filter,
+                 is_shared_cache: false,
+                 has_depth: true,

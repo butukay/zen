@@ -1,0 +1,57 @@
+diff --git a/gfx/wr/webrender/src/resource_cache.rs b/gfx/wr/webrender/src/resource_cache.rs
+index 757c5cfd6bff1a3106c496e17ee7da2098489e22..d08baa724bb75081e92e400dc8aa60170d06bafd 100644
+--- a/gfx/wr/webrender/src/resource_cache.rs
++++ b/gfx/wr/webrender/src/resource_cache.rs
+@@ -586,6 +586,7 @@ impl ResourceCache {
+         let picture_textures = PictureTextures::new(
+             crate::tile_cache::TILE_SIZE_DEFAULT,
+             TextureFilter::Nearest,
++            ImageFormat::RGBA8,
+         );
+ 
+         ResourceCache::new(
+@@ -711,7 +712,7 @@ impl ResourceCache {
+         let descriptor = ImageDescriptor::new(
+             size.width,
+             size.height,
+-            self.texture_cache.shared_color_expected_format(),
++            self.texture_cache.render_task_color_format(),
+             flags,
+         );
+ 
+@@ -826,7 +827,7 @@ impl ResourceCache {
+                     self.delete_image_template(img.as_image());
+                 }
+                 ResourceUpdate::AddSnapshotImage(img) => {
+-                    let format = self.texture_cache.shared_color_expected_format();
++                    let format = self.texture_cache.render_task_color_format();
+                     self.add_image_template(
+                         img.key.as_image(),
+                         ImageDescriptor {
+@@ -2056,6 +2057,18 @@ impl ResourceCache {
+         }
+     }
+ 
++    pub fn render_target_color_format(&self) -> ImageFormat {
++        if self.texture_cache.render_task_color_format() == ImageFormat::RGBAF16 {
++            ImageFormat::RGBAF16
++        } else {
++            ImageFormat::RGBA8
++        }
++    }
++
++    pub fn render_target_alpha_format(&self) -> ImageFormat {
++        self.texture_cache.render_task_alpha_format()
++    }
++
+     /// Get a render target from the pool, or allocate a new one if none are
+     /// currently available that match the requested parameters.
+     pub fn get_or_create_render_target_from_pool(
+@@ -2504,6 +2517,7 @@ impl ResourceCache {
+                 self.picture_textures = PictureTextures::new(
+                     self.picture_textures.default_tile_size(),
+                     self.picture_textures.filter(),
++                    self.render_target_color_format(),
+                 );
+             }
+         }

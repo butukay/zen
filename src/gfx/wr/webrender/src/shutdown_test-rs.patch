@@ -1,0 +1,13 @@
+diff --git a/gfx/wr/webrender/src/shutdown_test.rs b/gfx/wr/webrender/src/shutdown_test.rs
+index 561227c7ffb60c8db0e297612d0e602774ef96b3..37790303288854308ac74a11e53a93a626663bc6 100644
+--- a/gfx/wr/webrender/src/shutdown_test.rs
++++ b/gfx/wr/webrender/src/shutdown_test.rs
+@@ -228,6 +228,8 @@ impl TestHarness {
+                     texture_cache_config: TextureCacheConfig::DEFAULT,
+                     picture_tile_size: DeviceIntSize::new(512, 512),
+                     picture_texture_filter: TextureFilter::Nearest,
++                    render_target_color_format: ImageFormat::RGBA8,
++                    render_target_alpha_format: ImageFormat::R8,
+                     workers: self.workers.clone(),
+                     dedicated_glyph_raster_thread: None,
+                     supports_r8_texture_upload: false,

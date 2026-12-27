@@ -1,0 +1,15 @@
+diff --git a/gfx/wr/webrender/src/device/types.rs b/gfx/wr/webrender/src/device/types.rs
+index f430d2c716d198c883409c12944e23f94d569790..e67631023bffeaa59fa9747dacd144c45f56b04e 100644
+--- a/gfx/wr/webrender/src/device/types.rs
++++ b/gfx/wr/webrender/src/device/types.rs
+@@ -794,6 +794,10 @@ pub struct Capabilities {
+     pub prefers_clear_scissor: bool,
+     /// Whether the driver can reliably upload data to R8 format textures.
+     pub supports_r8_texture_upload: bool,
++    /// Whether RGBA16F textures can be used as color render targets.
++    pub supports_rgba16f_render_target: bool,
++    /// Whether R16 textures can be used as alpha render targets.
++    pub supports_r16_render_target: bool,
+     /// Whether clip-masking is supported natively by the GL implementation
+     /// rather than emulated in shaders.
+     pub uses_native_clip_mask: bool,

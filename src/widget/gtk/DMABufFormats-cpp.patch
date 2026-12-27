@@ -1,0 +1,22 @@
+diff --git a/widget/gtk/DMABufFormats.cpp b/widget/gtk/DMABufFormats.cpp
+index 42c2913349728d1ea68885a100f1e87b67cdc5e1..0d19d4c3bc84473c475671f917f7ce6768fe7291 100644
+--- a/widget/gtk/DMABufFormats.cpp
++++ b/widget/gtk/DMABufFormats.cpp
+@@ -455,6 +455,17 @@ void GlobalDMABufFormats::SetModifiersToGfxVars() {
+ #ifdef MOZ_WAYLAND
+   if (GdkIsWaylandDisplay()) {
+     formats = WaylandDisplayGet()->GetDMABufFormats();
++    if (formats) {
++      mSupportsWaylandAB4H =
++          formats->GetFormat(DRM_FORMAT_ABGR16161616F) != nullptr;
++      mSupportsWaylandAB30 =
++          formats->GetFormat(DRM_FORMAT_ABGR2101010) != nullptr ||
++          formats->GetFormat(DRM_FORMAT_ARGB2101010) != nullptr;
++      LOGDMABUF(
++          ("GlobalDMABufFormats: Wayland high-bit-depth formats: AB4H=%d "
++           "AB30=%d",
++           mSupportsWaylandAB4H, mSupportsWaylandAB30));
++    }
+   }
+ #endif
+   if (!formats) {

@@ -1,0 +1,17 @@
+diff --git a/gfx/gl/GLContext.h b/gfx/gl/GLContext.h
+index 8cc2a0369607fdc0097598944c0cf4b2a96cbebf..0c618c7c3c00f71d279e5246917a4714b9135bd4 100644
+--- a/gfx/gl/GLContext.h
++++ b/gfx/gl/GLContext.h
+@@ -229,6 +229,12 @@ class GLContext : public GenericAtomicRefCounted, public SupportsWeakPtr {
+    */
+   virtual bool IsANGLE() const { return false; }
+ 
++  /**
++   * Returns true if the context renders to a >8-bit output surface (e.g.
++   * Wayland AB4H RGBA16F or AB30 RGB10A2).
++   */
++  virtual bool HasHighBitDepthOutput() const { return false; }
++
+   /**
+    * Returns true if the context is using WARP. This should only be overridden
+    * for an ANGLE implementation.

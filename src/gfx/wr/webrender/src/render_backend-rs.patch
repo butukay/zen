@@ -1,0 +1,36 @@
+diff --git a/gfx/wr/webrender/src/render_backend.rs b/gfx/wr/webrender/src/render_backend.rs
+index a703f49cf68b8b5a611895641afec1c0743e615d..5ba46743aef822cdc257fd087a19dd075e329521 100644
+--- a/gfx/wr/webrender/src/render_backend.rs
++++ b/gfx/wr/webrender/src/render_backend.rs
+@@ -1026,6 +1026,8 @@ fn build_resource_cache(init: ResourceCacheInit) -> ResourceCache {
+         texture_cache_config,
+         picture_tile_size,
+         picture_texture_filter,
++        render_target_color_format,
++        render_target_alpha_format,
+         workers,
+         dedicated_glyph_raster_thread,
+         supports_r8_texture_upload,
+@@ -1034,16 +1036,21 @@ fn build_resource_cache(init: ResourceCacheInit) -> ResourceCache {
+         enable_multithreading,
+     } = init;
+ 
+-    let texture_cache = TextureCache::new(
++    let mut texture_cache = TextureCache::new(
+         max_internal_texture_size,
+         image_tiling_threshold,
+         color_cache_formats,
+         swizzle_settings,
+         &texture_cache_config,
+     );
++    texture_cache.set_render_task_formats(
++        render_target_color_format,
++        render_target_alpha_format,
++    );
+     let picture_textures = PictureTextures::new(
+         picture_tile_size,
+         picture_texture_filter,
++        render_target_color_format,
+     );
+     let glyph_rasterizer = GlyphRasterizer::new(
+         workers,

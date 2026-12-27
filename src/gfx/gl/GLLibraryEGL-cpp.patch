@@ -1,0 +1,12 @@
+diff --git a/gfx/gl/GLLibraryEGL.cpp b/gfx/gl/GLLibraryEGL.cpp
+index 16fa9e71a6f060858b9391bba97a0da695ec59b5..11c1b0b0b7974cc6a6c9da627ac9437d4ea02f09 100644
+--- a/gfx/gl/GLLibraryEGL.cpp
++++ b/gfx/gl/GLLibraryEGL.cpp
+@@ -103,6 +103,7 @@ static const char* sEGLExtensionNames[] = {
+     "EGL_ANGLE_metal_commands_scheduled_sync",
+     "EGL_ANGLE_metal_shared_event_sync",
+     "EGL_ANGLE_wait_until_work_scheduled",
++    "EGL_EXT_pixel_format_float",
+ };
+ 
+ PRLibrary* LoadApitraceLibrary() {

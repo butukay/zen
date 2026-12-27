@@ -1,0 +1,70 @@
+diff --git a/gfx/wr/webrender/src/device/gl.rs b/gfx/wr/webrender/src/device/gl.rs
+index 84597e0eeba2d63abe087fdfe80fd275aa27eabd..2c19ac377f3ab5b9d55e7a8da7b11d8ad6f01acf 100644
+--- a/gfx/wr/webrender/src/device/gl.rs
++++ b/gfx/wr/webrender/src/device/gl.rs
+@@ -1284,6 +1284,18 @@ impl GlDevice {
+             gl::GlType::Gles => supports_extension(&extensions, "GL_EXT_base_instance"),
+         };
+ 
++        let supports_rgba16f_render_target = !is_software_webrender && match gl.get_type() {
++            gl::GlType::Gl => gl_version >= [3, 2],
++            gl::GlType::Gles => {
++                supports_extension(&extensions, "GL_EXT_color_buffer_float") ||
++                supports_extension(&extensions, "GL_EXT_color_buffer_half_float")
++            }
++        };
++        let supports_r16_render_target = !is_software_webrender && match gl.get_type() {
++            gl::GlType::Gl => gl_version >= [3, 2],
++            gl::GlType::Gles => false,
++        };
++
+         GlDevice {
+             gl,
+             base_gl: None,
+@@ -1311,6 +1323,8 @@ impl GlDevice {
+                 requires_alpha_target_full_clear,
+                 prefers_clear_scissor,
+                 supports_r8_texture_upload,
++                supports_rgba16f_render_target,
++                supports_r16_render_target,
+                 uses_native_clip_mask,
+                 uses_native_antialiasing,
+                 supports_external_textures_in_all_shaders,
+@@ -1843,6 +1857,7 @@ impl GlDevice {
+             ImageFormat::RG8 => (gl::RG, 2, gl::UNSIGNED_BYTE),
+             ImageFormat::RG16 => (gl::RG, 4, gl::UNSIGNED_SHORT),
+             ImageFormat::RGBAF32 => (gl::RGBA, 16, gl::FLOAT),
++            ImageFormat::RGBAF16 => (gl::RGBA, 8, gl::HALF_FLOAT),
+             ImageFormat::RGBAI32 => (gl::RGBA_INTEGER, 16, gl::INT),
+         };
+ 
+@@ -2273,6 +2288,12 @@ impl GlDevice {
+                 read: gl::RGBA,
+                 pixel_type: gl::FLOAT,
+             },
++            ImageFormat::RGBAF16 => FormatDesc {
++                internal: gl::RGBA16F,
++                external: gl::RGBA,
++                read: gl::RGBA,
++                pixel_type: gl::HALF_FLOAT,
++            },
+             ImageFormat::RGBAI32 => FormatDesc {
+                 internal: gl::RGBA32I,
+                 external: gl::RGBA_INTEGER,
+@@ -2900,6 +2921,16 @@ impl GpuBackend for GlDevice {
+ 
+         // Set up FBOs, if required.
+         if let Some(rt_info) = render_target {
++            if format == ImageFormat::RGBAF16 {
++                static LOGGED_RGBA16F: std::sync::atomic::AtomicBool =
++                    std::sync::atomic::AtomicBool::new(false);
++                if !LOGGED_RGBA16F.swap(true, std::sync::atomic::Ordering::Relaxed) {
++                    info!(
++                        "WebRender GL created RGBA16F render target: internal=0x{:x} ({}x{})",
++                        desc.internal, width, height
++                    );
++                }
++            }
+             self.init_fbos(&mut texture, false);
+             if rt_info.has_depth {
+                 self.init_fbos(&mut texture, true);

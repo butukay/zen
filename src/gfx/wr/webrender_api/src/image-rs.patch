@@ -1,0 +1,21 @@
+diff --git a/gfx/wr/webrender_api/src/image.rs b/gfx/wr/webrender_api/src/image.rs
+index 8d94224f1c69283188d9aff3a7039792f6b2dfbf..1819f8b4b12129d8f1f0f003708e4d2b0c1fd032 100644
+--- a/gfx/wr/webrender_api/src/image.rs
++++ b/gfx/wr/webrender_api/src/image.rs
+@@ -212,6 +212,8 @@ pub enum ImageFormat {
+     RGBAI32 = 7,
+     /// Four channels, byte storage.
+     RGBA8 = 8,
++    /// Four channels, 16-bit half-float storage.
++    RGBAF16 = 9,
+ }
+ 
+ impl ImageFormat {
+@@ -226,6 +228,7 @@ impl ImageFormat {
+             ImageFormat::RG16 => 4,
+             ImageFormat::RGBAI32 => 16,
+             ImageFormat::RGBA8 => 4,
++            ImageFormat::RGBAF16 => 8,
+         }
+     }
+ }

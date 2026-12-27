@@ -1,0 +1,198 @@
+diff --git a/gfx/gl/GLContextProviderEGL.cpp b/gfx/gl/GLContextProviderEGL.cpp
+index d128fc69d484ff47368e0e226b2ca6dea2a5d2ec..e423445bc5587ea3f7ccec1b296a5a5e59dfda13 100644
+--- a/gfx/gl/GLContextProviderEGL.cpp
++++ b/gfx/gl/GLContextProviderEGL.cpp
+@@ -57,7 +57,9 @@
+ #include "gfxFailure.h"
+ #include "gfxPlatform.h"
+ #include "gfxUtils.h"
++#include "mozilla/Logging.h"
+ #include "mozilla/Preferences.h"
++#include "prenv.h"
+ #include "mozilla/Services.h"
+ #include "mozilla/StaticPrefs_gfx.h"
+ #include "mozilla/StaticPrefs_gl.h"
+@@ -77,6 +79,7 @@
+ #    include <wayland-egl.h>
+ 
+ #    include "mozilla/WidgetUtilsGtk.h"
++#    include "mozilla/widget/DMABufFormats.h"
+ #    include "mozilla/widget/nsWaylandDisplay.h"
+ #  endif
+ #endif
+@@ -118,6 +121,8 @@ static bool CreateConfigScreen(EglDisplay&, EGLConfig* const aConfig,
+                                const bool aEnableDepthBuffer,
+                                const bool aUseGles);
+ 
++static LazyLogModule sGLContextEGLLog("GLContextEGL");
++
+ // append three zeros at the end of attribs list to work around
+ // EGL implementation bugs that iterate until they find 0, instead of
+ // EGL_NONE. See bug 948406.
+@@ -127,6 +132,125 @@ static bool CreateConfigScreen(EglDisplay&, EGLConfig* const aConfig,
+ static EGLint kTerminationAttribs[] = {
+     EGL_ATTRIBS_LIST_SAFE_TERMINATION_WORKING_AROUND_BUGS};
+ 
++#if defined(MOZ_WAYLAND)
++static bool ShouldEnable10BitSDRWayland() {
++  if (!GdkIsWaylandDisplay()) {
++    return false;
++  }
++  const char* disableEnv = PR_GetEnv("ZEN_DISABLE_10BIT_SDR");
++  if (disableEnv && strcmp(disableEnv, "1") == 0) {
++    MOZ_LOG(sGLContextEGLLog, LogLevel::Info,
++            ("10-bit/F16 SDR Wayland disabled by ZEN_DISABLE_10BIT_SDR=1"));
++    return false;
++  }
++  return true;
++}
++
++static bool CreateHighBitDepthWaylandConfig(EglDisplay& aEgl,
++                                            EGLConfig* aConfig, bool aUseGles) {
++  auto* formats = GetGlobalDMABufFormats();
++  if (!formats) {
++    return false;
++  }
++
++  auto trySelect = [&](bool aFloat16, int aReqR, int aReqG, int aReqB,
++                       int aReqA) -> bool {
++    EGLConfig configs[64];
++    std::vector<EGLint> attribs;
++    attribs.push_back(LOCAL_EGL_SURFACE_TYPE);
++    attribs.push_back(gdk_display_get_default() ? LOCAL_EGL_WINDOW_BIT : -1);
++    if (aFloat16) {
++      attribs.push_back(LOCAL_EGL_COLOR_COMPONENT_TYPE_EXT);
++      attribs.push_back(LOCAL_EGL_COLOR_COMPONENT_TYPE_FLOAT_EXT);
++    } else if (aEgl.IsExtensionSupported(
++                   EGLExtension::EXT_pixel_format_float)) {
++      attribs.push_back(LOCAL_EGL_COLOR_COMPONENT_TYPE_EXT);
++      attribs.push_back(LOCAL_EGL_COLOR_COMPONENT_TYPE_FIXED_EXT);
++    }
++    attribs.push_back(LOCAL_EGL_RED_SIZE);
++    attribs.push_back(aReqR);
++    attribs.push_back(LOCAL_EGL_GREEN_SIZE);
++    attribs.push_back(aReqG);
++    attribs.push_back(LOCAL_EGL_BLUE_SIZE);
++    attribs.push_back(aReqB);
++    attribs.push_back(LOCAL_EGL_ALPHA_SIZE);
++    attribs.push_back(aReqA);
++    if (aUseGles) {
++      attribs.push_back(LOCAL_EGL_RENDERABLE_TYPE);
++      attribs.push_back(LOCAL_EGL_OPENGL_ES2_BIT);
++    }
++    for (const auto& cur : kTerminationAttribs) {
++      attribs.push_back(cur);
++    }
++
++    EGLint ncfg = std::size(configs);
++    if (!aEgl.fChooseConfig(attribs.data(), configs, ncfg, &ncfg) || ncfg < 1) {
++      return false;
++    }
++
++    EGLConfig bestConfig = nullptr;
++    int bestScore = INT32_MAX;
++    for (int j = 0; j < ncfg; ++j) {
++      EGLConfig cfg = configs[j];
++      EGLint r = 0, g = 0, b = 0, a = 0;
++      if (!aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_RED_SIZE, &r) ||
++          !aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_GREEN_SIZE, &g) ||
++          !aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_BLUE_SIZE, &b) ||
++          !aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_ALPHA_SIZE, &a)) {
++        continue;
++      }
++      if (r != aReqR || g != aReqG || b != aReqB || a != aReqA) {
++        continue;
++      }
++      if (aFloat16) {
++        EGLint compType = 0;
++        if (!aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_COLOR_COMPONENT_TYPE_EXT,
++                                   &compType) ||
++            compType != LOCAL_EGL_COLOR_COMPONENT_TYPE_FLOAT_EXT) {
++          continue;
++        }
++      }
++      EGLint depth = 0, stencil = 0, samples = 0;
++      aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_DEPTH_SIZE, &depth);
++      aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_STENCIL_SIZE, &stencil);
++      aEgl.fGetConfigAttrib(cfg, LOCAL_EGL_SAMPLES, &samples);
++      int score = samples * 1000 + depth * 10 + stencil;
++      if (score < bestScore) {
++        bestScore = score;
++        bestConfig = cfg;
++      }
++    }
++
++    if (!bestConfig) {
++      return false;
++    }
++    *aConfig = bestConfig;
++    return true;
++  };
++
++  if (formats->SupportsWaylandAB4H() &&
++      aEgl.IsExtensionSupported(EGLExtension::EXT_pixel_format_float)) {
++    if (trySelect(true, 16, 16, 16, 16)) {
++      MOZ_LOG(
++          sGLContextEGLLog, LogLevel::Info,
++          ("Selected Wayland EGL config: RGBA16F (16/16/16/16 float, AB4H)"));
++      return true;
++    }
++  }
++
++  if (formats->SupportsWaylandAB30()) {
++    if (trySelect(false, 10, 10, 10, 2)) {
++      MOZ_LOG(sGLContextEGLLog, LogLevel::Info,
++              ("Selected Wayland EGL config: RGB10A2 (10/10/10/2 fixed, "
++               "AB30/AR30)"));
++      return true;
++    }
++  }
++
++  return false;
++}
++#endif
++
+ static int next_power_of_two(int v) {
+   v--;
+   v |= v >> 1;
+@@ -238,6 +362,7 @@ already_AddRefed<GLContext> GLContextEGLFactory::CreateImpl(
+   }
+ 
+   bool doubleBuffered = true;
++  bool hasHighBitDepthOutput = false;
+ 
+   EGLConfig config;
+   if (aHardwareWebRender && egl->mLib->IsANGLE()) {
+@@ -249,10 +374,20 @@ already_AddRefed<GLContext> GLContextEGLFactory::CreateImpl(
+       return nullptr;
+     }
+   } else if (kIsLinux) {
+-    const int bpp = 32;
+-    if (!CreateConfig(*egl, &config, bpp, false, aUseGles)) {
+-      gfxCriticalNote << "Failed to create EGLConfig for WebRender!";
+-      return nullptr;
++#if defined(MOZ_WAYLAND)
++    if (aHardwareWebRender && ShouldEnable10BitSDRWayland() &&
++        CreateHighBitDepthWaylandConfig(*egl, &config, aUseGles)) {
++      hasHighBitDepthOutput = true;
++    }
++#endif
++    if (!hasHighBitDepthOutput) {
++      const int bpp = 32;
++      if (!CreateConfig(*egl, &config, bpp, false, aUseGles)) {
++        gfxCriticalNote << "Failed to create EGLConfig for WebRender!";
++        return nullptr;
++      }
++      MOZ_LOG(sGLContextEGLLog, LogLevel::Info,
++              ("Selected Wayland/Linux EGL config: RGBA8 (8/8/8/8, AR24/AB24)"));
+     }
+   } else {
+     if (!CreateConfigScreen(*egl, &config,
+@@ -294,6 +429,7 @@ already_AddRefed<GLContext> GLContextEGLFactory::CreateImpl(
+ 
+   gl->MakeCurrent();
+   gl->SetIsDoubleBuffered(doubleBuffered);
++  gl->SetHasHighBitDepthOutput(hasHighBitDepthOutput);
+ 
+ #ifdef MOZ_WIDGET_GTK
+   if (surface) {

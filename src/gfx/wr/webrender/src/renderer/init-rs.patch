@@ -1,0 +1,57 @@
+diff --git a/gfx/wr/webrender/src/renderer/init.rs b/gfx/wr/webrender/src/renderer/init.rs
+index 078c7deef7e5634256d564e7f05fcd13550f4dc6..4f7e454cc2d3fdb8e0138d4c1932d521513b6e61 100644
+--- a/gfx/wr/webrender/src/renderer/init.rs
++++ b/gfx/wr/webrender/src/renderer/init.rs
+@@ -133,6 +133,7 @@ pub struct WebRenderOptions {
+     pub use_optimized_shaders: bool,
+     pub enable_aa: bool,
+     pub enable_dithering: bool,
++    pub enable_high_bit_depth: bool,
+     /// Delay promotion of moving 8-bit YUV images to compositor surfaces until
+     /// their picture-space coverage rect has remained stable for several frames.
+     pub enable_yuv_overlay_stability: bool,
+@@ -254,6 +255,7 @@ impl Default for WebRenderOptions {
+             use_optimized_shaders: false,
+             enable_aa: true,
+             enable_dithering: false,
++            enable_high_bit_depth: false,
+             enable_yuv_overlay_stability: false,
+             limit_sdr_yuv_external_composites: false,
+             debug_flags: DebugFlags::empty(),
+@@ -648,6 +650,27 @@ pub fn create_webrender_instance(
+         .map(|handler| handler.create_similar());
+ 
+     let supports_r8_texture_upload = device.get_capabilities().supports_r8_texture_upload;
++    let use_high_bit_depth_color =
++        options.enable_high_bit_depth && !is_software && device.get_capabilities().supports_rgba16f_render_target;
++    let use_high_bit_depth_alpha =
++        options.enable_high_bit_depth && !is_software && device.get_capabilities().supports_r16_render_target;
++    let render_target_color_format = if use_high_bit_depth_color {
++        ImageFormat::RGBAF16
++    } else {
++        ImageFormat::RGBA8
++    };
++    let render_target_alpha_format = if use_high_bit_depth_alpha {
++        ImageFormat::R16
++    } else {
++        ImageFormat::R8
++    };
++    info!(
++        "WebRender targets: high_bit_depth={} color={:?} alpha={:?} dithering={}",
++        use_high_bit_depth_color,
++        render_target_color_format,
++        render_target_alpha_format,
++        options.enable_dithering
++    );
+ 
+     let texture_cache_config = options.texture_cache_config.clone();
+     let mut picture_tile_size = options.picture_tile_size.unwrap_or(crate::tile_cache::TILE_SIZE_DEFAULT);
+@@ -679,6 +702,8 @@ pub fn create_webrender_instance(
+         texture_cache_config,
+         picture_tile_size,
+         picture_texture_filter,
++        render_target_color_format,
++        render_target_alpha_format,
+         workers,
+         dedicated_glyph_raster_thread: options.dedicated_glyph_raster_thread.take(),
+         supports_r8_texture_upload,

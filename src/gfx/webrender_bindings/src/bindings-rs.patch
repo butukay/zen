@@ -1,0 +1,49 @@
+diff --git a/gfx/webrender_bindings/src/bindings.rs b/gfx/webrender_bindings/src/bindings.rs
+index 77f3c17d196c639f88d90dc0829078e5cfe5f1db..69d31323e89b6d0d571f34eb424691ecc3f82f82 100644
+--- a/gfx/webrender_bindings/src/bindings.rs
++++ b/gfx/webrender_bindings/src/bindings.rs
+@@ -547,6 +547,7 @@ extern "C" {
+     fn is_in_main_thread() -> bool;
+     fn is_glcontext_gles(glcontext_ptr: *mut c_void) -> bool;
+     fn is_glcontext_angle(glcontext_ptr: *mut c_void) -> bool;
++    fn is_glcontext_high_bit_depth(glcontext_ptr: *mut c_void) -> bool;
+     fn gfx_wr_resource_path_override() -> *const c_char;
+     fn gfx_wr_use_optimized_shaders() -> bool;
+     // TODO: make gfx_critical_error() work.
+@@ -1979,7 +1980,14 @@ pub extern "C" fn wr_window_new(
+         }
+     };
+ 
+-    let enable_dithering = if !software && static_prefs::pref!("gfx.webrender.dithering") {
++    let enable_high_bit_depth = !software
++        && !gl_context.is_null()
++        && unsafe { is_glcontext_high_bit_depth(gl_context) };
++
++    let enable_dithering = if !software
++        && !enable_high_bit_depth
++        && static_prefs::pref!("gfx.webrender.dithering")
++    {
+         true
+     } else {
+         false
+@@ -2056,6 +2064,7 @@ pub extern "C" fn wr_window_new(
+         low_quality_pinch_zoom,
+         max_shared_surface_size,
+         enable_dithering,
++        enable_high_bit_depth,
+         enable_yuv_overlay_stability,
+         limit_sdr_yuv_external_composites,
+         enable_shared_instance_buffer,
+@@ -4615,7 +4624,11 @@ pub extern "C" fn wr_shaders_new(
+     device.begin_frame();
+ 
+     let mut options = WebRenderOptions::default();
+-    options.enable_dithering = static_prefs::pref!("gfx.webrender.dithering");
++    let enable_high_bit_depth =
++        !gl_context.is_null() && unsafe { is_glcontext_high_bit_depth(gl_context) };
++    options.enable_dithering =
++        !enable_high_bit_depth && static_prefs::pref!("gfx.webrender.dithering");
++    options.enable_high_bit_depth = enable_high_bit_depth;
+ 
+     let mut shaders = match Shaders::new(&mut device, &options) {
+         Ok(shaders) => shaders,

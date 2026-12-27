@@ -1,0 +1,23 @@
+diff --git a/widget/gtk/DMABufFormats.h b/widget/gtk/DMABufFormats.h
+index 0471e548b288acc61de939ab0431feb8ceb9a75b..a579fc085483b8cc1cf2c92ff99ce80bba4b6048 100644
+--- a/widget/gtk/DMABufFormats.h
++++ b/widget/gtk/DMABufFormats.h
+@@ -115,6 +115,9 @@ class GlobalDMABufFormats final {
+ 
+   bool SupportsDirectComposition(mozilla::gfx::SurfaceFormat aFormat) const;
+ 
++  bool SupportsWaylandAB4H() const { return mSupportsWaylandAB4H; }
++  bool SupportsWaylandAB30() const { return mSupportsWaylandAB30; }
++
+  private:
+   void LoadFormatModifiers();
+   void SetModifiersToGfxVars();
+@@ -132,6 +135,8 @@ class GlobalDMABufFormats final {
+   RefPtr<DRMFormat> mFormatNV12;
+   RefPtr<DRMFormat> mFormatYUV420;
+   RefPtr<DRMFormat> mFormatABGR2101010;
++  bool mSupportsWaylandAB4H = false;
++  bool mSupportsWaylandAB30 = false;
+ };
+ 
+ GlobalDMABufFormats* GetGlobalDMABufFormats();

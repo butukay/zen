@@ -1,0 +1,12 @@
+diff --git a/gfx/webrender_bindings/webrender_ffi.h b/gfx/webrender_bindings/webrender_ffi.h
+index 067e43a96e2d846b19b61b71f104b100be2074cb..744208679f85c6211aa8b5c78f679184a96bfae9 100644
+--- a/gfx/webrender_bindings/webrender_ffi.h
++++ b/gfx/webrender_bindings/webrender_ffi.h
+@@ -19,6 +19,7 @@ bool is_in_main_thread();
+ bool is_in_render_thread();
+ bool is_glcontext_gles(void* glcontext_ptr);
+ bool is_glcontext_angle(void* glcontext_ptr);
++bool is_glcontext_high_bit_depth(void* glcontext_ptr);
+ bool gfx_use_wrench();
+ const char* gfx_wr_resource_path_override();
+ bool gfx_wr_use_optimized_shaders();

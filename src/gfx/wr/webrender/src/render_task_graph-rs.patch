@@ -1,0 +1,15 @@
+diff --git a/gfx/wr/webrender/src/render_task_graph.rs b/gfx/wr/webrender/src/render_task_graph.rs
+index 02a86d58d84e4291274c56e228e3df141167744a..76b0f831da437041116b6018b5992f3a39677190 100644
+--- a/gfx/wr/webrender/src/render_task_graph.rs
++++ b/gfx/wr/webrender/src/render_task_graph.rs
+@@ -605,8 +605,8 @@ impl RenderTaskGraphBuilder {
+                             }
+ 
+                             let format = match kind {
+-                                RenderTargetKind::Color => ImageFormat::RGBA8,
+-                                RenderTargetKind::Alpha => ImageFormat::R8,
++                                RenderTargetKind::Color => resource_cache.render_target_color_format(),
++                                RenderTargetKind::Alpha => resource_cache.render_target_alpha_format(),
+                             };
+ 
+                             // Get render target of appropriate size and format from resource cache

@@ -1,0 +1,12 @@
+diff --git a/gfx/gl/GLLibraryEGL.h b/gfx/gl/GLLibraryEGL.h
+index c938c2694f2026931e5784230db1be4a71df3a6b..a4d4b159ceb5412a25e7f4b5e7331207e344ef05 100644
+--- a/gfx/gl/GLLibraryEGL.h
++++ b/gfx/gl/GLLibraryEGL.h
+@@ -127,6 +127,7 @@ enum class EGLExtension {
+   ANGLE_metal_commands_scheduled_sync,
+   ANGLE_metal_shared_event_sync,
+   ANGLE_wait_until_work_scheduled,
++  EXT_pixel_format_float,
+   Max
+ };
+ 

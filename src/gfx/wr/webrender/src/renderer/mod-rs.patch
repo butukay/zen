@@ -1,0 +1,13 @@
+diff --git a/gfx/wr/webrender/src/renderer/mod.rs b/gfx/wr/webrender/src/renderer/mod.rs
+index 1cc25ced1d18517564ddf9bf02d5321e4b50bd00..4528a08d950d448cd50f87d4c90af8b5907b16c8 100644
+--- a/gfx/wr/webrender/src/renderer/mod.rs
++++ b/gfx/wr/webrender/src/renderer/mod.rs
+@@ -4505,7 +4505,7 @@ impl Renderer {
+         {
+             let mut png_data;
+             let (data_ref, format) = match texture.get_format() {
+-                ImageFormat::RGBAF32 => {
++                ImageFormat::RGBAF32 | ImageFormat::RGBAF16 => {
+                     png_data = vec![0; (rect_size.width * rect_size.height * 4) as usize];
+                     device.read_texture(texture, ImageFormat::RGBA8, &mut png_data);
+                     (&png_data, ImageFormat::RGBA8)

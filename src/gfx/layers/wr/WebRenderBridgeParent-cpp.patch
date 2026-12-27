@@ -1,0 +1,20 @@
+diff --git a/gfx/layers/wr/WebRenderBridgeParent.cpp b/gfx/layers/wr/WebRenderBridgeParent.cpp
+index ca1cffaf1c17134bca078c71d9e559f5c7b34add..e727ac166295feb3f3ba5297a9826ec8191c334d 100644
+--- a/gfx/layers/wr/WebRenderBridgeParent.cpp
++++ b/gfx/layers/wr/WebRenderBridgeParent.cpp
+@@ -91,6 +91,15 @@ bool is_glcontext_angle(void* glcontext_ptr) {
+   return glcontext->IsANGLE();
+ }
+ 
++bool is_glcontext_high_bit_depth(void* glcontext_ptr) {
++  mozilla::gl::GLContext* glcontext =
++      reinterpret_cast<mozilla::gl::GLContext*>(glcontext_ptr);
++  if (!glcontext) {
++    return false;
++  }
++  return glcontext->HasHighBitDepthOutput();
++}
++
+ const char* gfx_wr_resource_path_override() {
+   return gfxPlatform::WebRenderResourcePathOverride();
+ }
