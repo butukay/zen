@@ -1,0 +1,33 @@
+diff --git a/gfx/gl/SharedSurface.h b/gfx/gl/SharedSurface.h
+index 5cd079e15132774cbc3377cff2963a51d4328f99..a20c8b3d9cfd5dfe25a30d922de536332b0f8493 100644
+--- a/gfx/gl/SharedSurface.h
++++ b/gfx/gl/SharedSurface.h
+@@ -64,11 +64,13 @@ struct SharedSurfaceDesc : public PartialSharedSurfaceDesc {
+   gfx::IntSize size = {};
+   gfx::ColorSpace2 colorSpace = gfx::ColorSpace2::UNKNOWN;
+   gfx::TransferFunction transferFunction = gfx::TransferFunction::SRGB;
++  bool highBitDepth = false;
+ 
+   bool operator==(const SharedSurfaceDesc& rhs) const {
+     return PartialSharedSurfaceDesc::operator==(rhs) && size == rhs.size &&
+            colorSpace == rhs.colorSpace &&
+-           transferFunction == rhs.transferFunction;
++           transferFunction == rhs.transferFunction &&
++           highBitDepth == rhs.highBitDepth;
+   }
+   bool operator!=(const SharedSurfaceDesc& rhs) const {
+     return !(*this == rhs);
+@@ -218,8 +220,11 @@ class SurfaceFactory {
+   }
+ 
+   UniquePtr<SharedSurface> CreateShared(const gfx::IntSize& size,
+-                                        const gfx::ColorSpace2 cs) {
+-    return CreateSharedImpl({mDesc, size, GetFactoryCspace(cs)});
++                                        const gfx::ColorSpace2 cs,
++                                        const bool highBitDepth = false) {
++    return CreateSharedImpl(
++        {mDesc, size, GetFactoryCspace(cs), gfx::TransferFunction::SRGB,
++         highBitDepth});
+   }
+ };
+ 

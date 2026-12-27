@@ -1,0 +1,20 @@
+diff --git a/dom/canvas/WebGLContext.cpp b/dom/canvas/WebGLContext.cpp
+index ceb55d4c37e74567d69551e1289e3b21e50c3818..2080baf25965d40743b15dbce3ac9ed75093d3f4 100644
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -1317,8 +1317,13 @@ bool WebGLContext::CopyToSwapChain(
+     // TODO: ColorSpace will need to be part of SwapChainOptions for DTWebgl.
+     const auto colorSpace = ToColorSpace2ForOutput(mDrawingBufferColorSpace);
+     const auto transferFunction = gfx::TransferFunction::SRGB;
+-    auto presenter =
+-        srcFb->mSwapChain.Acquire(size, colorSpace, transferFunction);
++    const auto* color0Info = srcFb->ColorAttachment0().GetImageInfo();
++    const bool highBitDepth =
++        color0Info && color0Info->mFormat &&
++        color0Info->mFormat->format->componentType ==
++            webgl::ComponentType::Float;
++    auto presenter = srcFb->mSwapChain.Acquire(size, colorSpace,
++                                               transferFunction, highBitDepth);
+     if (!presenter) {
+       GenerateWarning("Swap chain surface creation failed.");
+       LoseContext();

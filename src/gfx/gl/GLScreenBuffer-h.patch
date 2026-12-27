@@ -1,0 +1,14 @@
+diff --git a/gfx/gl/GLScreenBuffer.h b/gfx/gl/GLScreenBuffer.h
+index 498f05b410a5a9e029eb41b0b8eb177c76061d28..7f2a0a304a4adbc6a8975c362f9e2c1ea824484c 100644
+--- a/gfx/gl/GLScreenBuffer.h
++++ b/gfx/gl/GLScreenBuffer.h
+@@ -81,7 +81,8 @@ class SwapChain final {
+   bool StoreRecycledSurface(const std::shared_ptr<SharedSurface>& surf);
+   const auto& FrontBuffer() const { return mFrontBuffer; }
+   UniquePtr<SwapChainPresenter> Acquire(const gfx::IntSize&, gfx::ColorSpace2,
+-                                        gfx::TransferFunction);
++                                        gfx::TransferFunction,
++                                        bool highBitDepth = false);
+ 
+   void SetDestroyedCallback(std::function<void()>&& aDestroyedCallback) {
+     MOZ_ASSERT(!mDestroyedCallback);

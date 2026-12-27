@@ -1,5 +1,5 @@
 diff --git a/gfx/gl/SharedSurfaceDMABUF.cpp b/gfx/gl/SharedSurfaceDMABUF.cpp
-index ec4f8a337aee72e44607ed0220860c32f9bf3f84..09703f4c59c687394d79f31ed221530fdb92ae48 100644
+index ec4f8a337aee72e44607ed0220860c32f9bf3f84..3c24a3eb67c17cde989a08ccd946975fff343060 100644
 --- a/gfx/gl/SharedSurfaceDMABUF.cpp
 +++ b/gfx/gl/SharedSurfaceDMABUF.cpp
 @@ -4,12 +4,19 @@
@@ -30,7 +30,7 @@ index ec4f8a337aee72e44607ed0220860c32f9bf3f84..09703f4c59c687394d79f31ed221530f
 -                                                   desc.size.height, flags);
 -  if (!surface || !surface->CreateTextures(desc.gl)) {
 -    return nullptr;
-+  if (gfx::gfxVars::UseWaylandHighBitDepthSDR()) {
++  if (desc.highBitDepth && gfx::gfxVars::UseWaylandHighBitDepthSDR()) {
 +    if (auto* fp16Format = widget::GetGlobalDMABufFormats()->GetDRMFormat(
 +            GBM_FORMAT_ABGR16161616F)) {
 +      surface = DMABufSurfaceRGBA::CreateDMABufSurface(
