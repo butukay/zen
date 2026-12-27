@@ -1,0 +1,25 @@
+diff --git a/gfx/layers/opengl/DMABUFTextureHostOGL.cpp b/gfx/layers/opengl/DMABUFTextureHostOGL.cpp
+index 60f538cd1f5aa694fd8564e282f68f67a3dbed95..4cf36138ab894dd4192b10c880e27592fd087507 100644
+--- a/gfx/layers/opengl/DMABUFTextureHostOGL.cpp
++++ b/gfx/layers/opengl/DMABUFTextureHostOGL.cpp
+@@ -107,7 +107,8 @@ void DMABUFTextureHostOGL::PushResourceUpdates(
+     case gfx::SurfaceFormat::R8G8B8X8:
+     case gfx::SurfaceFormat::R8G8B8A8:
+     case gfx::SurfaceFormat::B8G8R8X8:
+-    case gfx::SurfaceFormat::B8G8R8A8: {
++    case gfx::SurfaceFormat::B8G8R8A8:
++    case gfx::SurfaceFormat::R16G16B16A16F: {
+       if (aImageKeys.length() != 1) {
+         MOZ_ASSERT_UNREACHABLE("unexpected key length");
+         return;
+@@ -198,8 +199,9 @@ void DMABUFTextureHostOGL::PushDisplayItems(
+   switch (mSurface->GetFormat()) {
+     case gfx::SurfaceFormat::R8G8B8X8:
+     case gfx::SurfaceFormat::R8G8B8A8:
++    case gfx::SurfaceFormat::B8G8R8X8:
+     case gfx::SurfaceFormat::B8G8R8A8:
+-    case gfx::SurfaceFormat::B8G8R8X8: {
++    case gfx::SurfaceFormat::R16G16B16A16F: {
+       if (aImageKeys.length() != 1) {
+         MOZ_ASSERT_UNREACHABLE("unexpected key length");
+         return;

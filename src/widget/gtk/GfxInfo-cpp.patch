@@ -1,0 +1,32 @@
+diff --git a/widget/gtk/GfxInfo.cpp b/widget/gtk/GfxInfo.cpp
+index 779a907492d130b4477a366e2e0df45167f19fb9..f5bdb20ca745ae8153502729e5cbde98afa76d5a 100644
+--- a/widget/gtk/GfxInfo.cpp
++++ b/widget/gtk/GfxInfo.cpp
+@@ -1248,9 +1248,9 @@ const nsTArray<RefPtr<GfxDriverInfo>>& GfxInfo::GetGfxDriverInfo() {
+ 
+     ////////////////////////////////////
+     // FEATURE_DMABUF_WEBGL
+-    // Disabled due to DMABuf rendering/correctness with WebGL on Nvidia driver,
+-    // tracked in bug 1924578.
+-#ifdef NIGHTLY_BUILD
++    // Disabled due to DMABuf rendering/correctness with WebGL on older Nvidia
++    // drivers, tracked in bug 1924578 / 1981326. Enabled on >= 580.76.05
++    // (matching Firefox Nightly) so FP16/AB4H Canvas2D/WebGL DMABuf works.
+     // Block all but the most recent drivers for NVIDIA legacy devices.
+     APPEND_TO_DRIVER_BLOCKLIST_EXT(
+         OperatingSystem::Linux, ScreenSizeStatus::All, BatteryStatus::All,
+@@ -1267,14 +1267,6 @@ const nsTArray<RefPtr<GfxDriverInfo>>& GfxInfo::GetGfxDriverInfo() {
+         nsIGfxInfo::FEATURE_BLOCKED_DRIVER_VERSION,
+         DRIVER_BETWEEN_INCLUSIVE_START, V(471, 0, 0, 0), V(580, 76, 5, 0),
+         "FEATURE_FAILURE_BUG_1981326", "NVIDIA 470.256.02 / 580.76.05");
+-#else
+-    APPEND_TO_DRIVER_BLOCKLIST_EXT(
+-        OperatingSystem::Linux, ScreenSizeStatus::All, BatteryStatus::All,
+-        WindowProtocol::All, DriverVendor::NonMesaAll, DeviceFamily::NvidiaAll,
+-        nsIGfxInfo::FEATURE_DMABUF_WEBGL, nsIGfxInfo::FEATURE_BLOCKED_DEVICE,
+-        DRIVER_COMPARISON_IGNORED, V(0, 0, 0, 0), "FEATURE_FAILURE_BUG_1924578",
+-        "");
+-#endif
+ 
+     ////////////////////////////////////
+     // FEATURE_HARDWARE_VIDEO_DECODING

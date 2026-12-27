@@ -1,0 +1,210 @@
+diff --git a/dom/canvas/DrawTargetWebgl.cpp b/dom/canvas/DrawTargetWebgl.cpp
+index 3faf47abe40f74f2d17e7a06424fdd7ae0ea4e24..7bd6021f78a78f29a6c54ff02cfb213184f087fd 100644
+--- a/dom/canvas/DrawTargetWebgl.cpp
++++ b/dom/canvas/DrawTargetWebgl.cpp
+@@ -587,6 +587,15 @@ bool SharedContextWebgl::Initialize() {
+     mWebgl->ProvokingVertex(webgl::ProvokingVertex::FirstVertex);
+   }
+ 
++  if (gfx::gfxVars::UseWaylandHighBitDepthSDR()) {
++    constexpr auto colorBufferFloatExt =
++        WebGLExtensionID::EXT_color_buffer_float;
++    if (mWebgl->IsExtensionSupported(colorBufferFloatExt)) {
++      mWebgl->RequestExtension(colorBufferFloatExt);
++      mUseHighBitDepth = mWebgl->IsExtensionEnabled(colorBufferFloatExt);
++    }
++  }
++
+   mMaxTextureSize = initResult.limits.maxTex2dSize;
+ 
+   // Disable PBO upload path on D3D ANGLE where testing has shown this to be a
+@@ -1080,6 +1089,9 @@ bool DrawTargetWebgl::CanCreate(const IntSize& aSize, SurfaceFormat aFormat,
+     }
+ 
+     int32_t minSize = StaticPrefs::gfx_canvas_accelerated_min_size();
++    if (gfxVars::UseWaylandHighBitDepthSDR()) {
++      minSize = std::min(minSize, 64);
++    }
+     if (aSize.width * aSize.height < minSize * minSize) {
+       return false;
+     }
+@@ -1142,6 +1154,7 @@ already_AddRefed<TextureHandle> SharedContextWebgl::WrapSnapshot(
+   // Allocate a handle for the texture
+   RefPtr<StandaloneTexture> handle =
+       new StandaloneTexture(aSize, aFormat, aTex.forget());
++  handle->MarkRenderable();
+   mStandaloneTextures.push_back(handle);
+   mTextureHandles.insertFront(handle);
+   AddTextureMemory(handle);
+@@ -1201,19 +1214,35 @@ already_AddRefed<TextureHandle> SharedContextWebgl::CopySnapshot(
+   }
+ 
+   // Create a texture to hold the copy
+-  BindAndInitRenderTex(tex, SurfaceFormat::B8G8R8A8, size);
+-  // Copy the framebuffer into the texture
+-  mWebgl->CopyTexImage(LOCAL_GL_TEXTURE_2D, 0, 0, {0, 0, 0},
+-                       {offset.x, offset.y},
+-                       {uint32_t(size.width), uint32_t(size.height)});
+-
+   SurfaceFormat format =
+       aHandle ? aHandle->GetFormat() : mCurrentTarget->GetFormat();
++  BindAndInitRenderTex(tex, format, size);
++  // Copy the framebuffer into the texture
++  if (mUseHighBitDepth) {
++    if (!mCopyFramebuffer) {
++      mCopyFramebuffer = mWebgl->CreateFramebuffer();
++    }
++    mWebgl->BindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mCopyFramebuffer);
++    webgl::FbAttachInfo drawInfo;
++    drawInfo.tex = tex;
++    mWebgl->FramebufferAttach(LOCAL_GL_DRAW_FRAMEBUFFER,
++                              LOCAL_GL_COLOR_ATTACHMENT0, LOCAL_GL_TEXTURE_2D,
++                              drawInfo);
++    DisableScissor();
++    mWebgl->AsWebGL2()->BlitFramebuffer(
++        offset.x, offset.y, offset.x + size.width, offset.y + size.height, 0, 0,
++        size.width, size.height, LOCAL_GL_COLOR_BUFFER_BIT, LOCAL_GL_NEAREST);
++  } else {
++    mWebgl->CopyTexImage(LOCAL_GL_TEXTURE_2D, 0, 0, {0, 0, 0},
++                         {offset.x, offset.y},
++                         {uint32_t(size.width), uint32_t(size.height)});
++  }
++
+   already_AddRefed<TextureHandle> result =
+       WrapSnapshot(size, format, tex.forget());
+ 
+   // Restore the actual framebuffer after reading is done.
+-  if (aHandle) {
++  if (aHandle || mUseHighBitDepth) {
+     RestoreCurrentTarget();
+   }
+ 
+@@ -1325,20 +1354,52 @@ bool SharedContextWebgl::ReadInto(uint8_t* aDstData, int32_t aDstStride,
+     return true;
+   }
+ 
++  const bool readAsFloat =
++      mUseHighBitDepth && !aBuffer &&
++      (!aHandle || aHandle->GetBackingTexture()->IsRenderable());
++
+   webgl::ReadPixelsDesc desc;
+   desc.srcOffset = *ivec2::From(aBounds);
+   desc.size = *uvec2::FromSize(aBounds);
+-  desc.pi.format = aFormat == SurfaceFormat::A8 ? LOCAL_GL_RED : LOCAL_GL_RGBA;
+-  desc.pi.type = LOCAL_GL_UNSIGNED_BYTE;
+-  desc.packState.rowLength = aDstStride / BytesPerPixel(aFormat);
+   bool success = true;
+-  if (aBuffer) {
+-    mWebgl->BindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, aBuffer);
+-    mWebgl->ReadPixelsPbo(desc, 0);
+-    mWebgl->BindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, nullptr);
++  if (readAsFloat) {
++    if (aBounds.width > 0 && aBounds.height > 0) {
++      desc.pi.format = LOCAL_GL_RGBA;
++      desc.pi.type = LOCAL_GL_FLOAT;
++      std::vector<float> tmp(size_t(aBounds.width) * aBounds.height * 4);
++      Range<uint8_t> range = {reinterpret_cast<uint8_t*>(tmp.data()),
++                              tmp.size() * sizeof(float)};
++      success = !mWebgl->ReadPixelsInto(desc, range).subrect.IsEmpty();
++      if (success) {
++        for (int32_t y = 0; y < aBounds.height; ++y) {
++          const float* srcRow = tmp.data() + size_t(y) * aBounds.width * 4;
++          uint8_t* dstRow = aDstData + size_t(y) * aDstStride;
++          if (aFormat == SurfaceFormat::A8) {
++            for (int32_t x = 0; x < aBounds.width; ++x) {
++              dstRow[x] = uint8_t(
++                  std::clamp(srcRow[x * 4], 0.0f, 1.0f) * 255.0f + 0.5f);
++            }
++          } else {
++            for (int32_t x = 0; x < aBounds.width * 4; ++x) {
++              dstRow[x] =
++                  uint8_t(std::clamp(srcRow[x], 0.0f, 1.0f) * 255.0f + 0.5f);
++            }
++          }
++        }
++      }
++    }
+   } else {
+-    Range<uint8_t> range = {aDstData, size_t(aDstStride) * aBounds.height};
+-    success = !mWebgl->ReadPixelsInto(desc, range).subrect.IsEmpty();
++    desc.pi.format = aFormat == SurfaceFormat::A8 ? LOCAL_GL_RED : LOCAL_GL_RGBA;
++    desc.pi.type = LOCAL_GL_UNSIGNED_BYTE;
++    desc.packState.rowLength = aDstStride / BytesPerPixel(aFormat);
++    if (aBuffer) {
++      mWebgl->BindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, aBuffer);
++      mWebgl->ReadPixelsPbo(desc, 0);
++      mWebgl->BindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, nullptr);
++    } else {
++      Range<uint8_t> range = {aDstData, size_t(aDstStride) * aBounds.height};
++      success = !mWebgl->ReadPixelsInto(desc, range).subrect.IsEmpty();
++    }
+   }
+ 
+   // Restore the actual framebuffer after reading is done.
+@@ -1387,6 +1448,10 @@ static inline Maybe<int32_t> GetPBOStride(int32_t aWidth,
+ 
+ already_AddRefed<WebGLBuffer> SharedContextWebgl::ReadSnapshotIntoPBO(
+     SourceSurfaceWebgl* aOwner, TextureHandle* aHandle) {
++  if (mUseHighBitDepth &&
++      (!aHandle || aHandle->GetBackingTexture()->IsRenderable())) {
++    return nullptr;
++  }
+   // Allocate a PBO, and read from the WebGL context into it.
+   SurfaceFormat format = SurfaceFormat::UNKNOWN;
+   IntRect bounds;
+@@ -2751,10 +2816,14 @@ void SharedContextWebgl::BindAndInitRenderTex(const RefPtr<WebGLTexture>& aTex,
+                                               const IntSize& aSize) {
+   mWebgl->BindTexture(LOCAL_GL_TEXTURE_2D, aTex);
+   mWebgl->HintTexRenderTarget(LOCAL_GL_TEXTURE_2D);
+-  mWebgl->TexStorage(
+-      LOCAL_GL_TEXTURE_2D, 1,
+-      aFormat == SurfaceFormat::A8 ? LOCAL_GL_R8 : LOCAL_GL_RGBA8,
+-      {uint32_t(aSize.width), uint32_t(aSize.height), 1});
++  GLenum intFormat;
++  if (aFormat == SurfaceFormat::A8) {
++    intFormat = mUseHighBitDepth ? LOCAL_GL_R16F : LOCAL_GL_R8;
++  } else {
++    intFormat = mUseHighBitDepth ? LOCAL_GL_RGBA16F : LOCAL_GL_RGBA8;
++  }
++  mWebgl->TexStorage(LOCAL_GL_TEXTURE_2D, 1, intFormat,
++                     {uint32_t(aSize.width), uint32_t(aSize.height), 1});
+   InitTexParameters(aTex);
+   ClearLastTexture();
+ }
+@@ -6545,8 +6614,10 @@ bool DrawTargetWebgl::FlushFromSkia() {
+       return false;
+     }
+ 
+-    // If there is no layer, then just upload it directly.
+-    if (!mSkiaLayer) {
++    // If there is no layer, then just upload it directly when using RGBA8.
++    // With FP16 render targets, draw through the textured quad path instead so
++    // WebGL2 does not reject UNSIGNED_BYTE TexSubImage onto an RGBA16F target.
++    if (!mSkiaLayer && !mSharedContext->mUseHighBitDepth) {
+       if (PrepareContext(false) && MarkChanged()) {
+         if (RefPtr<DataSourceSurface> data = skiaSnapshot->GetDataSurface()) {
+           mSharedContext->UploadSurface(data, mFormat, GetRect(), IntPoint(),
+@@ -6561,9 +6632,11 @@ bool DrawTargetWebgl::FlushFromSkia() {
+ 
+     SurfacePattern pattern(skiaSnapshot, ExtendMode::CLAMP);
+     // If there is a layer, blend the snapshot with the WebGL context.
+-    if (!DrawRect(Rect(GetRect()), pattern,
+-                  DrawOptions(1.0f, CompositionOp::OP_OVER), Nothing(),
+-                  &mSnapshotTexture, false, false, true, true)) {
++    if (!DrawRect(
++            Rect(GetRect()), pattern,
++            DrawOptions(1.0f, mSkiaLayer ? CompositionOp::OP_OVER
++                                         : CompositionOp::OP_SOURCE),
++            Nothing(), &mSnapshotTexture, false, false, true, true)) {
+       // If accelerated drawing failed for some reason, then leave the Skia
+       // target unchanged.
+       mWebglValid = false;
+@@ -6741,7 +6814,7 @@ already_AddRefed<SourceSurface> SharedContextWebgl::ImportSurfaceDescriptor(
+   }
+ 
+   RefPtr<TextureHandle> handle =
+-      AllocateTextureHandle(aDT, aFormat, aSize, true, true);
++      AllocateTextureHandle(aDT, aFormat, aSize, true, false);
+   if (!handle) {
+     return nullptr;
+   }

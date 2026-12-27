@@ -1,0 +1,13 @@
+diff --git a/gfx/config/gfxVars.h b/gfx/config/gfxVars.h
+index 9c446d8c8dabcd4ccab64686a8a11abe8846f256..20b026f26073e0ec57e7dfa274e3e1c3190d281f 100644
+--- a/gfx/config/gfxVars.h
++++ b/gfx/config/gfxVars.h
+@@ -105,6 +105,8 @@ class MOZ_STACK_CLASS gfxVarsCollectUpdates;
+   _(UseDMABufWebGL, bool, true)                                    \
+   _(DMABufModifiersXRGB, ArrayOfuint64_t, nsTArray<uint64_t>())    \
+   _(DMABufModifiersARGB, ArrayOfuint64_t, nsTArray<uint64_t>())    \
++  _(DMABufModifiersABGR16F, ArrayOfuint64_t, nsTArray<uint64_t>()) \
++  _(UseWaylandHighBitDepthSDR, bool, false)                        \
+   _(WebRenderRequiresHardwareDriver, bool, false)                  \
+   _(SupportsThreadsafeGL, bool, false)                             \
+   _(AllowWebGPU, bool, false)                                      \

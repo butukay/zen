@@ -1,0 +1,78 @@
+diff --git a/gfx/gl/SharedSurfaceDMABUF.cpp b/gfx/gl/SharedSurfaceDMABUF.cpp
+index ec4f8a337aee72e44607ed0220860c32f9bf3f84..09703f4c59c687394d79f31ed221530fdb92ae48 100644
+--- a/gfx/gl/SharedSurfaceDMABUF.cpp
++++ b/gfx/gl/SharedSurfaceDMABUF.cpp
+@@ -4,12 +4,19 @@
+ 
+ #include "SharedSurfaceDMABUF.h"
+ 
++#include <gbm.h>
++
+ #include "GLContextEGL.h"
+ #include "MozFramebuffer.h"
+ #include "gfxPlatform.h"
+ #include "mozilla/gfx/gfxVars.h"
+ #include "mozilla/layers/LayersSurfaces.h"  // for SurfaceDescriptor, etc
+ #include "mozilla/widget/DMABufDevice.h"
++#include "mozilla/widget/DMABufFormats.h"
++
++#ifndef GBM_FORMAT_ABGR16161616F
++#  define GBM_FORMAT_ABGR16161616F __gbm_fourcc_code('A', 'B', '4', 'H')
++#endif
+ 
+ namespace mozilla::gl {
+ 
+@@ -21,17 +28,43 @@ UniquePtr<SharedSurface_DMABUF> SharedSurface_DMABUF::Create(
+ 
+   const auto flags = static_cast<DMABufSurfaceFlags>(
+       DMABUF_SCANOUT | DMABUF_TEXTURE | DMABUF_USE_MODIFIERS | DMABUF_ALPHA);
+-  surface = DMABufSurfaceRGBA::CreateDMABufSurface(desc.gl, desc.size.width,
+-                                                   desc.size.height, flags);
+-  if (!surface || !surface->CreateTextures(desc.gl)) {
+-    return nullptr;
++  if (gfx::gfxVars::UseWaylandHighBitDepthSDR()) {
++    if (auto* fp16Format = widget::GetGlobalDMABufFormats()->GetDRMFormat(
++            GBM_FORMAT_ABGR16161616F)) {
++      surface = DMABufSurfaceRGBA::CreateDMABufSurface(
++          desc.gl, desc.size.width, desc.size.height, flags, fp16Format);
++      if (surface && !surface->CreateTextures(desc.gl)) {
++        surface = nullptr;
++      }
++      if (surface) {
++        surface->SetColorPrimaries(desc.colorSpace);
++        surface->SetTransferFunction(desc.transferFunction);
++        const auto tex = surface->GetTexture();
++        fb = MozFramebuffer::CreateForBacking(
++            desc.gl, desc.size, 0, false, false, LOCAL_GL_TEXTURE_2D, tex);
++        if (!fb) {
++          surface = nullptr;
++        } else {
++          LOGDMABUF(
++              ("SharedSurface_DMABUF::Create() created AB4H FP16 surface %dx%d",
++               desc.size.width, desc.size.height));
++        }
++      }
++    }
++  }
++  if (!surface) {
++    surface = DMABufSurfaceRGBA::CreateDMABufSurface(desc.gl, desc.size.width,
++                                                     desc.size.height, flags);
++    if (!surface || !surface->CreateTextures(desc.gl)) {
++      return nullptr;
++    }
++    surface->SetColorPrimaries(desc.colorSpace);
++    surface->SetTransferFunction(desc.transferFunction);
++    const auto tex = surface->GetTexture();
++    fb = MozFramebuffer::CreateForBacking(desc.gl, desc.size, 0, false, false,
++                                          LOCAL_GL_TEXTURE_2D, tex);
++    if (!fb) return nullptr;
+   }
+-  surface->SetColorPrimaries(desc.colorSpace);
+-  surface->SetTransferFunction(desc.transferFunction);
+-  const auto tex = surface->GetTexture();
+-  fb = MozFramebuffer::CreateForBacking(desc.gl, desc.size, 0, false, false,
+-                                        LOCAL_GL_TEXTURE_2D, tex);
+-  if (!fb) return nullptr;
+ 
+   return AsUnique(new SharedSurface_DMABUF(desc, std::move(fb), surface));
+ }

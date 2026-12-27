@@ -1,5 +1,5 @@
 diff --git a/widget/gtk/DMABufFormats.h b/widget/gtk/DMABufFormats.h
-index 0471e548b288acc61de939ab0431feb8ceb9a75b..a579fc085483b8cc1cf2c92ff99ce80bba4b6048 100644
+index 0471e548b288acc61de939ab0431feb8ceb9a75b..76da8b62e4db24ff40baa0ccada45b0e8e5accfc 100644
 --- a/widget/gtk/DMABufFormats.h
 +++ b/widget/gtk/DMABufFormats.h
 @@ -115,6 +115,9 @@ class GlobalDMABufFormats final {
@@ -12,10 +12,11 @@ index 0471e548b288acc61de939ab0431feb8ceb9a75b..a579fc085483b8cc1cf2c92ff99ce80b
   private:
    void LoadFormatModifiers();
    void SetModifiersToGfxVars();
-@@ -132,6 +135,8 @@ class GlobalDMABufFormats final {
+@@ -132,6 +135,9 @@ class GlobalDMABufFormats final {
    RefPtr<DRMFormat> mFormatNV12;
    RefPtr<DRMFormat> mFormatYUV420;
    RefPtr<DRMFormat> mFormatABGR2101010;
++  RefPtr<DRMFormat> mFormatABGR16161616F;
 +  bool mSupportsWaylandAB4H = false;
 +  bool mSupportsWaylandAB30 = false;
  };

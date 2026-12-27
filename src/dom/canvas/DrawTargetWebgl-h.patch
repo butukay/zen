@@ -1,0 +1,22 @@
+diff --git a/dom/canvas/DrawTargetWebgl.h b/dom/canvas/DrawTargetWebgl.h
+index a4025e76a7717dd38e6fe3470bbae93ec0a36a72..9e3b83e21b948bf9e8925fdcd8686d0f2c745fdb 100644
+--- a/dom/canvas/DrawTargetWebgl.h
++++ b/dom/canvas/DrawTargetWebgl.h
+@@ -219,6 +219,8 @@ class SharedContextWebgl : public mozilla::RefCounted<SharedContextWebgl>,
+   RefPtr<WebGLFramebuffer> mTargetFramebuffer;
+   // Scratch framebuffer used to wrap textures for export.
+   RefPtr<WebGLFramebuffer> mExportFramebuffer;
++  // Scratch framebuffer used to blit snapshots when using FP16 targets.
++  RefPtr<WebGLFramebuffer> mCopyFramebuffer;
+   // Buffer filled with zero data for initializing textures.
+   RefPtr<WebGLBuffer> mZeroBuffer;
+   size_t mZeroSize = 0;
+@@ -237,6 +239,8 @@ class SharedContextWebgl : public mozilla::RefCounted<SharedContextWebgl>,
+   // Whether mUploadBuffer should be used for PBO uploads, or whether direct
+   // uploads should be used instead.
+   bool mUseUploadBuffer = true;
++  // Whether render targets use RGBA16F/R16F for high-bit-depth Wayland SDR.
++  bool mUseHighBitDepth = false;
+ 
+   // The current blending operation.
+   CompositionOp mLastCompositionOp = CompositionOp::OP_SOURCE;

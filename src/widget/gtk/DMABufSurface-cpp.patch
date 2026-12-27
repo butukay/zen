@@ -1,0 +1,28 @@
+diff --git a/widget/gtk/DMABufSurface.cpp b/widget/gtk/DMABufSurface.cpp
+index 7d2f8c84af1628427811cb2f43ece7040956a868..4dde5b4983ebfd03a57108c68693fa030ffcd7c6 100644
+--- a/widget/gtk/DMABufSurface.cpp
++++ b/widget/gtk/DMABufSurface.cpp
+@@ -1002,13 +1002,21 @@ bool DMABufSurfaceRGBA::CreateExport(mozilla::gl::GLContext* aGLContext,
+   mGL->fGenTextures(1, &mTexture[0]);
+   const ScopedBindTexture savedTex(mGL, mTexture[0]);
+ 
++#ifndef GBM_FORMAT_ABGR16161616F
++#  define GBM_FORMAT_ABGR16161616F __gbm_fourcc_code('A', 'B', '4', 'H')
++#endif
++
+   GLContext::LocalErrorScope errorScope(*mGL);
++  GLenum internalFormat = LOCAL_GL_RGBA;
+   GLenum type = LOCAL_GL_UNSIGNED_BYTE;
+   if (aFormat->GetFormat() == GBM_FORMAT_ABGR2101010) {
+     type = LOCAL_GL_UNSIGNED_INT_2_10_10_10_REV;
++  } else if (aFormat->GetFormat() == GBM_FORMAT_ABGR16161616F) {
++    internalFormat = LOCAL_GL_RGBA16F;
++    type = LOCAL_GL_HALF_FLOAT;
+   }
+-  mGL->fTexImage2D(LOCAL_GL_TEXTURE_2D, 0, LOCAL_GL_RGBA, mWidth[0], mHeight[0],
+-                   0, LOCAL_GL_RGBA, type, nullptr);
++  mGL->fTexImage2D(LOCAL_GL_TEXTURE_2D, 0, internalFormat, mWidth[0],
++                   mHeight[0], 0, LOCAL_GL_RGBA, type, nullptr);
+   const auto err = errorScope.GetError();
+   if (err) {
+     LOGDMABUF("  TexImage2D failed %x error %s", err,

@@ -1,0 +1,22 @@
+diff --git a/gfx/webrender_bindings/WebRenderTypes.h b/gfx/webrender_bindings/WebRenderTypes.h
+index bd1a198edae3cf7d73cc72a537525c3882601c9e..b52efb5be2ec13f480ec25c0169da4055268dad3 100644
+--- a/gfx/webrender_bindings/WebRenderTypes.h
++++ b/gfx/webrender_bindings/WebRenderTypes.h
+@@ -93,6 +93,8 @@ inline Maybe<wr::ImageFormat> SurfaceFormatToImageFormat(
+       return Some(wr::ImageFormat::RG8);
+     case gfx::SurfaceFormat::R16G16:
+       return Some(wr::ImageFormat::RG16);
++    case gfx::SurfaceFormat::R16G16B16A16F:
++      return Some(wr::ImageFormat::RGBAF16);
+     case gfx::SurfaceFormat::UNKNOWN:
+     default:
+       return Nothing();
+@@ -118,6 +120,8 @@ inline gfx::SurfaceFormat ImageFormatToSurfaceFormat(ImageFormat aFormat) {
+       return gfx::SurfaceFormat::R8G8;
+     case ImageFormat::RG16:
+       return gfx::SurfaceFormat::R16G16;
++    case ImageFormat::RGBAF16:
++      return gfx::SurfaceFormat::R16G16B16A16F;
+     default:
+       return gfx::SurfaceFormat::UNKNOWN;
+   }

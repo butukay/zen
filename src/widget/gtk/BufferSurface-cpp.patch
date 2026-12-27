@@ -1,0 +1,77 @@
+diff --git a/widget/gtk/BufferSurface.cpp b/widget/gtk/BufferSurface.cpp
+index caf62b90e5ef4493da4e3475678418d129c1de25..91a40a9975c7db8b9c9d3a69cacf7e7d6c8c7a2c 100644
+--- a/widget/gtk/BufferSurface.cpp
++++ b/widget/gtk/BufferSurface.cpp
+@@ -6,6 +6,10 @@
+ 
+ #include <gbm.h>
+ 
++#ifndef GBM_FORMAT_ABGR16161616F
++#  define GBM_FORMAT_ABGR16161616F __gbm_fourcc_code('A', 'B', '4', 'H')
++#endif
++
+ #ifdef MOZ_LOGGING
+ #  include "gfxUtils.h"
+ #  include "mozilla/gfx/Logging.h"
+@@ -131,7 +135,8 @@ bool BufferSurface::HasAlpha() const {
+          mFOURCCFormat == GBM_FORMAT_ABGR8888 ||
+          mFOURCCFormat == GBM_FORMAT_RGBA8888 ||
+          mFOURCCFormat == GBM_FORMAT_BGRA8888 ||
+-         mFOURCCFormat == GBM_FORMAT_ABGR2101010;
++         mFOURCCFormat == GBM_FORMAT_ABGR2101010 ||
++         mFOURCCFormat == GBM_FORMAT_ABGR16161616F;
+ }
+ 
+ BufferSurface::SurfaceType BufferSurface::GetSurfaceType() const {
+@@ -145,6 +150,7 @@ BufferSurface::SurfaceType BufferSurface::GetSurfaceType() const {
+     case GBM_FORMAT_BGRX8888:
+     case GBM_FORMAT_RGBX8888:
+     case GBM_FORMAT_ABGR2101010:
++    case GBM_FORMAT_ABGR16161616F:
+       return SURFACE_RGBA;
+     case VA_FOURCC_P010:
+     case VA_FOURCC_P016:
+@@ -194,6 +200,8 @@ mozilla::gfx::SurfaceFormat BufferSurface::GetFormat() const {
+                  : gfx::SurfaceFormat::YUV420;
+     case GBM_FORMAT_ABGR2101010:
+       return gfx::SurfaceFormat::R10G10B10A2_UINT32;
++    case GBM_FORMAT_ABGR16161616F:
++      return gfx::SurfaceFormat::R16G16B16A16F;
+     default:
+       gfxCriticalNoteOnce << "DMABufSurfaceYUV::GetFormat() unknown format: "
+                           << mFOURCCFormat;
+@@ -218,6 +226,8 @@ void BufferSurface::SetFormat(mozilla::gfx::SurfaceFormat aFormat) {
+         return GBM_FORMAT_BGRX8888;
+       case gfx::SurfaceFormat::R10G10B10A2_UINT32:
+         return GBM_FORMAT_ABGR2101010;
++      case gfx::SurfaceFormat::R16G16B16A16F:
++        return GBM_FORMAT_ABGR16161616F;
+       default:
+         gfxCriticalNoteOnce << "BufferSurface::SetFormat() unsupported format: "
+                             << aFormat;
+@@ -239,6 +249,8 @@ int BufferSurface::GetFormatBPP() const {
+     case GBM_FORMAT_RGBX8888:
+     case GBM_FORMAT_ABGR2101010:
+       return 4;
++    case GBM_FORMAT_ABGR16161616F:
++      return 8;
+     default:
+       gfxCriticalNoteOnce
+           << "BufferSurface::GetFormatBPP() unsupported format: "
+@@ -253,6 +265,8 @@ gfx::ColorDepth BufferSurface::GetColorDepth() const {
+     return mColorDepth.value();
+   }
+   switch (mFOURCCFormat) {
++    case GBM_FORMAT_ABGR16161616F:
++      return gfx::ColorDepth::COLOR_16;
+     case GBM_FORMAT_ABGR2101010:
+     case VA_FOURCC_P010:
+     case VA_FOURCC_P016:
+@@ -274,6 +288,7 @@ int BufferSurface::GetWLFormat() const {
+     case GBM_FORMAT_XBGR8888:
+     case GBM_FORMAT_BGRX8888:
+     case GBM_FORMAT_ABGR2101010:
++    case GBM_FORMAT_ABGR16161616F:
+     case VA_FOURCC_P010:
+     case VA_FOURCC_P016:
+     case VA_FOURCC_NV12:
