@@ -1,0 +1,20 @@
+diff --git a/gfx/wr/webrender/res/yuv.glsl b/gfx/wr/webrender/res/yuv.glsl
+index 2d4bbe3611b94a43e18b19eab9e8f5cae9974232..47deca11b9a9d4872a158eae3a6393f7502d9217 100644
+--- a/gfx/wr/webrender/res/yuv.glsl
++++ b/gfx/wr/webrender/res/yuv.glsl
+@@ -224,11 +224,10 @@ vec4 sample_yuv(
+     // See the YuvColorMatrix definition for an explanation of where the constants come from.
+     YUV_PRECISION vec3 rgb = rgb_from_debiased_ycbrc * (ycbcr_sample - ycbcr_bias);
+ 
+-    #if defined(WR_FEATURE_ALPHA_PASS) && defined(SWGL_CLIP_MASK)
+-        // Avoid out-of-range RGB values that can mess with blending. These occur due to invalid
+-        // YUV values outside the mappable space that never the less can be generated.
+-        rgb = clamp(rgb, 0.0, 1.0);
+-    #endif
++    // Clamp out-of-gamut narrow-range YUV conversions to [0, 1] so floating-point
++    // render targets (RGBA16F) match RGBA8 UNORM clamping and do not propagate
++    // negative or >1.0 values into blends and blurs.
++    rgb = clamp(rgb, 0.0, 1.0);
+     return vec4(rgb, 1.0);
+ }
+ #endif

@@ -1,5 +1,5 @@
 diff --git a/gfx/wr/webrender/src/device/gl.rs b/gfx/wr/webrender/src/device/gl.rs
-index 84597e0eeba2d63abe087fdfe80fd275aa27eabd..2c19ac377f3ab5b9d55e7a8da7b11d8ad6f01acf 100644
+index 84597e0eeba2d63abe087fdfe80fd275aa27eabd..af1461b83fd868a01b481a36d723350f36c2a999 100644
 --- a/gfx/wr/webrender/src/device/gl.rs
 +++ b/gfx/wr/webrender/src/device/gl.rs
 @@ -1284,6 +1284,18 @@ impl GlDevice {
@@ -68,3 +68,41 @@ index 84597e0eeba2d63abe087fdfe80fd275aa27eabd..2c19ac377f3ab5b9d55e7a8da7b11d8a
              self.init_fbos(&mut texture, false);
              if rt_info.has_depth {
                  self.init_fbos(&mut texture, true);
+@@ -2908,6 +2939,24 @@ impl GpuBackend for GlDevice {
+ 
+         self.textures_created += 1;
+ 
++        if format == ImageFormat::RGBAF16 && render_target.is_some() {
++            // Newly allocated RGBA16F textures hold uninitialized VRAM, where random bit
++            // patterns decode as NaN/Inf/huge floats. Unlike RGBA8, IEEE-754 blending
++            // (e.g. 0.0 * NaN = NaN in PremultipliedAlpha) preserves NaN/Inf across
++            // opaque draws and blurs them into bright color glitches.
++            let prev_scissor = self.gl_state.scissor.flatten();
++            self.apply_scissor(None);
++            self.bind_draw_target(DrawTarget::from_texture(
++                &texture,
++                false,
++            ));
++            self.clear_target_impl(Some([0.0, 0.0, 0.0, 0.0]), None, None);
++            if let Some(pass) = self.current_render_pass {
++                self.bind_draw_target(pass.target);
++            }
++            self.apply_scissor(prev_scissor);
++        }
++
+         if self.initialize_color_targets_with_pink
+             && format == ImageFormat::BGRA8
+             && render_target.is_some()
+@@ -2979,6 +3028,12 @@ impl GpuBackend for GlDevice {
+     }
+ 
+     fn invalidate_render_target(&mut self, texture: &Texture) {
++        if texture.format == ImageFormat::RGBAF16 {
++            // Invalidating an RGBA16F FBO lets the driver leave undefined float16
++            // bit patterns (NaN/Inf), which corrupt subsequent LoadOp::DontCare /
++            // PremultipliedAlpha passes (e.g. backdrop-filter blur over video).
++            return;
++        }
+         if self.gl_capabilities.supports_render_target_invalidate {
+             if texture.render_target.is_none() {
+                 return;
